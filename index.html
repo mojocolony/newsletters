@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+  <meta name="theme-color" content="#778DA9" />
+  <link rel="icon" href="icon.svg" type="image/svg+xml" />
+  <link rel="apple-touch-icon" href="apple-touch-icon.png" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Literata:opsz,wght@7..72,400;7..72,500&family=Lora:wght@400;500&display=swap" rel="stylesheet" />
+  <title>Newsletters</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar" id="sidebar">
+      <div class="brand-row">
+        <div class="brand-mark" aria-hidden="true"><span data-lucide="newspaper"></span></div>
+        <div><div class="brand-name">Newsletters</div><div class="version">v0.2.2 · connected build</div></div>
+      </div>
+
+      <nav class="primary-nav" aria-label="Library views">
+        <button class="nav-item active" data-view="new"><span data-lucide="sparkles"></span><span>New</span><span class="count" id="newCount">0</span></button>
+        <button class="nav-item" data-view="unread"><span data-lucide="circle-dot"></span><span>Unread</span><span class="count" id="unreadCount">0</span></button>
+        <button class="nav-item" data-view="queue"><span data-lucide="list-clock"></span><span>Queue</span><span class="count" id="queueCount">0</span></button>
+        <button class="nav-item" data-view="favorites"><span data-lucide="star"></span><span>Favorites</span><span class="count" id="favoriteCount">0</span></button>
+        <button class="nav-item" data-view="all"><span data-lucide="library"></span><span>Library</span></button>
+        <button class="nav-item" data-view="links"><span data-lucide="link"></span><span>Links</span><span class="count" id="linksCountNav"></span></button>
+        <button class="nav-item" data-view="trash"><span data-lucide="trash-2"></span><span>Trash</span><span class="count" id="trashCount"></span></button>
+      </nav>
+
+      <div class="sidebar-section">
+        <div class="section-label-row"><span class="section-label">Folders</span><button class="icon-button small" id="addFolderBtn" title="Add folder"><span data-lucide="plus"></span></button></div>
+        <div id="foldersNav" class="folder-nav"></div>
+      </div>
+
+      <div class="sidebar-bottom">
+        <button class="nav-item subtle" id="discoverBtn"><span data-lucide="search"></span><span>Discover newsletters</span></button>
+        <button class="nav-item subtle" id="sourcesBtn"><span data-lucide="rss"></span><span>Newsletter sources</span></button>
+        <button class="nav-item subtle" id="gmailBtn"><span data-lucide="mail"></span><span id="connectionLabel">Gmail connection</span><span class="status-dot demo" id="connectionDot"></span></button>
+      </div>
+    </aside>
+
+    <main class="main-panel">
+      <header class="topbar">
+        <button class="icon-button mobile-only" id="menuBtn" aria-label="Open menu"><span data-lucide="menu"></span></button>
+        <div class="view-title-wrap"><h1 id="viewTitle">New</h1><p id="viewSubtitle">Fresh issues from the newsletters you follow.</p></div>
+        <div class="topbar-actions">
+          <div class="sort-wrap hidden" id="sortWrap"><label for="favoritesSort">Sort</label><select class="select" id="favoritesSort"><option value="published">Publication date</option><option value="starred">Date starred</option></select></div>
+          <div class="search-box"><span data-lucide="search"></span><input id="searchInput" type="search" placeholder="Search" /></div>
+          <button class="icon-button sync-button" id="syncBtn" title="Sync Gmail"><span data-lucide="refresh-cw"></span></button>
+          <button class="icon-button" id="themeBtn" title="Toggle appearance"><span data-lucide="moon"></span></button>
+        </div>
+      </header>
+
+      <section class="issue-grid" id="issueGrid" aria-live="polite"></section>
+      <section class="links-main hidden" id="linksMain" aria-live="polite"></section>
+      <section class="empty-state hidden" id="emptyState"><span data-lucide="inbox"></span><h2>Nothing here right now</h2><p>This view will fill automatically as newsletters arrive.</p></section>
+    </main>
+  </div>
+
+  <div class="overlay hidden" id="readerOverlay" role="dialog" aria-modal="true" aria-label="Newsletter reader">
+    <section class="reader-window" id="readerWindow">
+      <header class="reader-header">
+        <div class="reader-source-wrap">
+          <button class="icon-button" id="closeReaderBtn" aria-label="Close reader"><span data-lucide="x"></span></button>
+          <div class="source-avatar" id="readerAvatar"></div>
+          <div class="reader-meta"><strong id="readerSource"></strong><span id="readerDate"></span></div>
+        </div>
+        <div class="reader-actions">
+          <button class="icon-button" id="folderBtn" title="Change folder"><span data-lucide="folder-input"></span></button>
+          <button class="icon-button" id="queueBtn" title="Add to queue"><span data-lucide="list-clock"></span></button>
+          <button class="icon-button" id="favoriteBtn" title="Favorite"><span data-lucide="star"></span></button>
+          <button class="icon-button danger-icon" id="deleteBtn" title="Remove from Newsletters"><span data-lucide="trash-2"></span></button>
+          <div class="dropdown-wrap">
+            <button class="icon-button" id="exportBtn" title="Export"><span data-lucide="share"></span></button>
+            <div class="dropdown hidden" id="exportMenu">
+              <button data-export="markdown"><span data-lucide="file-text"></span>Markdown</button>
+              <button data-export="html"><span data-lucide="code-2"></span>Original HTML</button>
+              <button data-export="pdf"><span data-lucide="printer"></span>Print / PDF</button>
+            </div>
+          </div>
+        </div>
+      </header>
+
+      <div class="reader-toolbar">
+        <div class="segmented" id="modeTabs"><button class="active" data-mode="reader">Reader</button><button data-mode="original">Original</button><button data-mode="links">Links <span class="mini-count" id="linksCount"></span></button></div>
+        <div class="reader-toolbar-right">
+          <div class="segmented compact" id="layoutTabs"><button class="active" data-layout="paged"><span data-lucide="panels-top-left"></span> Paged</button><button data-layout="scroll"><span data-lucide="align-justify"></span> Scroll</button></div>
+          <button class="text-button" id="readingSettingsBtn"><span data-lucide="type"></span> Reading</button>
+        </div>
+      </div>
+
+      <div class="reading-settings hidden" id="readingSettings">
+        <label>Font <select id="readerFont" class="select"><option>Georgia</option><option>Literata</option><option>Lora</option><option>System Serif</option></select></label>
+        <label>Text size <input id="fontSize" type="range" min="16" max="30" value="20" /></label>
+        <label>Line spacing <input id="lineHeight" type="range" min="1.3" max="2" value="1.65" step="0.05" /></label>
+        <label>Width <input id="readerWidth" type="range" min="600" max="1000" value="780" step="10" /></label>
+      </div>
+
+      <div class="reader-content-wrap" id="readerContentWrap">
+        <article class="reader-content" id="readerContent"></article>
+        <iframe class="original-frame hidden" id="originalFrame" title="Original newsletter" sandbox="allow-popups allow-popups-to-escape-sandbox"></iframe>
+        <section class="links-view hidden" id="linksView"></section>
+        <button class="page-zone prev hidden" id="prevPageBtn" aria-label="Previous page" title="Previous page"><span data-lucide="chevron-left"></span></button>
+        <button class="page-zone next hidden" id="nextPageBtn" aria-label="Next page" title="Next page"><span data-lucide="chevron-right"></span></button>
+      </div>
+
+      <footer class="reader-footer"><button class="text-button" id="markReadBtn"><span data-lucide="check"></span> Mark as read</button><div class="page-status" id="pageStatus"></div><div class="progress-track"><div class="progress-bar" id="progressBar"></div></div></footer>
+    </section>
+  </div>
+
+  <div class="modal-backdrop hidden" id="modalBackdrop"><section class="modal" id="modalContent"></section></div>
+
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
+  <script src="https://cdn.jsdelivr.net/npm/@mozilla/readability@0.6.0/Readability.js"></script>
+  <script src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js"></script>
+  <script src="config.js"></script>
+  <script src="sample-data.js"></script>
+  <script src="storage.js"></script>
+  <script src="gmail.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
