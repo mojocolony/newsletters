@@ -92,6 +92,7 @@
     let data={}; try{data=await response.json();}catch{}
     if(response.status===401){
       sessionStorage.removeItem('newsletters_google_access_token');
+      sessionStorage.removeItem('newsletters_google_scope_ok');
       refreshMode();
       throw new Error('Your Google authorization expired. Reconnect Gmail and try again.');
     }

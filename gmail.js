@@ -1,5 +1,7 @@
 (() => {
-  const GMAIL_SCOPE='openid email profile https://www.googleapis.com/auth/gmail.readonly';
+  const GMAIL_SCOPE='https://www.googleapis.com/auth/gmail.readonly';
+  const TOKEN_KEY='newsletters_google_access_token';
+  const SCOPE_KEY='newsletters_google_scope_ok';
   let tokenClient=null;
 
   const sleep=ms=>new Promise(r=>setTimeout(r,ms));
@@ -17,7 +19,12 @@
   };
 
   function currentToken(){
-    return sessionStorage.getItem('newsletters_google_access_token') || '';
+    const token=sessionStorage.getItem(TOKEN_KEY) || '';
+    if(token && sessionStorage.getItem(SCOPE_KEY)!==GMAIL_SCOPE){
+      sessionStorage.removeItem(TOKEN_KEY);
+      return '';
+    }
+    return token;
   }
 
   async function connect(){
@@ -31,20 +38,31 @@
         callback:response=>{
           if(response?.error){ reject(new Error(response.error_description||response.error)); return; }
           if(response?.access_token){
-            sessionStorage.setItem('newsletters_google_access_token',response.access_token);
+            const granted=google.accounts.oauth2.hasGrantedAllScopes(response,GMAIL_SCOPE);
+            if(!granted){
+              google.accounts.oauth2.revoke(response.access_token,()=>{});
+              sessionStorage.removeItem(TOKEN_KEY);
+              sessionStorage.removeItem(SCOPE_KEY);
+              NewsletterStorage.refreshMode();
+              reject(new Error('Gmail read permission was not granted. Reconnect and allow Newsletters to view your Gmail messages.'));
+              return;
+            }
+            sessionStorage.setItem(TOKEN_KEY,response.access_token);
+            sessionStorage.setItem(SCOPE_KEY,GMAIL_SCOPE);
             NewsletterStorage.refreshMode();
             resolve(response);
           } else reject(new Error('Google did not return an access token.'));
         }
       });
-      tokenClient.requestAccessToken({prompt:''});
+      tokenClient.requestAccessToken({prompt:'consent',scope:GMAIL_SCOPE,include_granted_scopes:false});
     });
   }
 
   async function disconnect(){
     const token=currentToken();
     if(token && window.google?.accounts?.oauth2) await new Promise(resolve=>google.accounts.oauth2.revoke(token,()=>resolve()));
-    sessionStorage.removeItem('newsletters_google_access_token');
+    sessionStorage.removeItem(TOKEN_KEY);
+    sessionStorage.removeItem(SCOPE_KEY);
     NewsletterStorage.refreshMode();
   }
 
@@ -55,9 +73,13 @@
       ...options,
       headers:{...(options.headers||{}),Authorization:`Bearer ${token}`}
     });
-    if(response.status===401){ sessionStorage.removeItem('newsletters_google_access_token'); throw new Error('Gmail authorization expired. Reconnect Gmail and try again.'); }
+    if(response.status===401){ sessionStorage.removeItem(TOKEN_KEY); sessionStorage.removeItem(SCOPE_KEY); throw new Error('Gmail authorization expired. Reconnect Gmail and try again.'); }
     if(!response.ok){
       let detail=''; try{detail=(await response.json())?.error?.message||'';}catch{}
+      if(response.status===403 && /insufficient authentication scopes/i.test(detail)){
+        sessionStorage.removeItem(TOKEN_KEY); sessionStorage.removeItem(SCOPE_KEY); NewsletterStorage.refreshMode();
+        throw new Error('Gmail read permission is missing. Reconnect Gmail and approve the read-only Gmail permission.');
+      }
       throw new Error(detail||`Gmail request failed (${response.status}).`);
     }
     return response.json();
