@@ -427,9 +427,42 @@
       showModal(`<div class="modal-header"><div><h2>Discover newsletters</h2><p>Choose the senders you want Newsletters to follow.</p></div><button class="icon-button" data-close-modal><span data-lucide="x"></span></button></div><div class="candidate-list">${candidates.slice(0,40).map(c=>`<label class="candidate ${known.has(c.email)?'known':''}"><input type="checkbox" data-candidate="${escapeHtml(c.email)}" ${known.has(c.email)?'disabled':'checked'}><div><strong>${escapeHtml(c.name||c.email)}</strong><span>${escapeHtml(c.email)} · ${c.count} recent message${c.count===1?'':'s'} · ${escapeHtml(c.signals.join(', '))}</span></div><select class="select" data-candidate-folder="${escapeHtml(c.email)}" ${known.has(c.email)?'disabled':''}>${folderOptions(app.folders[0]?.id)}</select>${known.has(c.email)?'<em>Added</em>':''}</label>`).join('')}</div><div class="modal-actions split"><button class="secondary-button" id="discoverManual"><span data-lucide="plus"></span> Add sender manually</button><div><button class="secondary-button" data-close-modal>Cancel</button><button class="primary-button" id="addCandidatesBtn">Add selected</button></div></div>`);
       $('#discoverManual').onclick=showManualSource;
       $('#addCandidatesBtn').onclick=async()=>{
-        const selected=$$('[data-candidate]:checked');
-        for(const ch of selected){const c=candidates.find(x=>x.email===ch.dataset.candidate);const folder=$(`[data-candidate-folder="${CSS.escape(ch.dataset.candidate)}"]`)?.value||app.folders[0]?.id;const s={id:crypto.randomUUID(),name:c.name||c.email,email:c.email,folder_id:folder,auto_import:true,last_sync_at:null};await NewsletterStorage.putSource(s);app.sources.push(s);}
-        closeModal();render();toast(`${selected.length} newsletter source${selected.length===1?'':'s'} added.`);
+        const selected=[...$$('[data-candidate]:checked')];
+        if(!selected.length){toast('Choose at least one newsletter.');return;}
+        const button=$('#addCandidatesBtn');
+        button.disabled=true;
+        button.textContent='Adding…';
+        const added=[];
+        try{
+          for(const ch of selected){
+            const c=candidates.find(x=>x.email===ch.dataset.candidate);
+            if(!c) continue;
+            const folder=$(`[data-candidate-folder="${CSS.escape(ch.dataset.candidate)}"]`)?.value||app.folders[0]?.id;
+            const s={id:crypto.randomUUID(),name:c.name||c.email,email:c.email,folder_id:folder,auto_import:true,last_sync_at:null};
+            await NewsletterStorage.putSource(s);
+            app.sources.push(s);
+            added.push(s);
+          }
+
+          showModal(`<div class="modal-header"><div><h2>Importing newsletters</h2><p>Fetching recent issues from the newsletters you just added.</p></div></div><div class="loading-row"><span class="spinner"></span><span id="firstImportStatus">Starting import…</span></div>`);
+          const imported=await NewsletterGmail.syncSources(added,app.issues,app.settings,progress=>{
+            const status=$('#firstImportStatus');
+            if(!status)return;
+            if(progress?.issue) status.textContent=`Importing ${progress.source?.name||'newsletter'}…`;
+            else if(progress?.source) status.textContent=`Checking ${progress.source.name}…`;
+          });
+          for(const issue of imported){await NewsletterStorage.putIssue(issue);app.issues.push(issue);}
+          await loadData();
+          closeModal();
+          render();
+          toast(imported.length
+            ? `${added.length} source${added.length===1?'':'s'} added · ${imported.length} issue${imported.length===1?'':'s'} imported.`
+            : `${added.length} source${added.length===1?'':'s'} added. No recent issues found.`);
+        }catch(err){
+          console.error('Could not add newsletter sources',err);
+          await loadData().catch(()=>{});
+          showErrorModal('Could not add newsletters',err instanceof Error?err.message:String(err));
+        }
       };
     }catch(err){ showErrorModal('Could not scan Gmail',err.message); }
   }
